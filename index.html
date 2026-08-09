@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>NEXTRON-X100 — Local AI Orchestration</title>
+<meta name="description" content="A local-first AI orchestration system that assembles the best available specialist team for every task."/>
+<link rel="icon" href="assets/nextron-x100-logo.png?v=20260809"/>
+<link rel="stylesheet" href="styles.css"/>
+</head>
+<body>
+<div class="app-shell " id="appShell">
+  <aside class="side-panel " id="sidePanel" aria-label="Primary navigation" aria-hidden="false">
+    <div class="brand-row">
+      <div class="brand-icon">
+        <img alt="NEXTRON-X100" decoding="async" src="assets/nextron-x100-logo.png?v=20260809"/>
+      </div>
+      <div><strong>NEXTRON-X100</strong><span>100 SPECIALISTS</span></div>
+      <button class="mobile-close" id="mobileCloseBtn" aria-label="Close navigation" data-icon="x"></button>
+    </div>
+    <button class="new-chat-button" id="newChatBtn" data-icon="plus"><span>New chat</span></button>
+    <nav class="primary-nav" id="primaryNav">
+      <button class="is-active" data-page="chat" data-icon="message-square"><span>Chats</span></button>
+      <button data-page="agents" data-icon="bot"><span>Agent Lab</span><small>100</small></button>
+      <button data-page="brain" data-icon="cloud"><span>Cloud Brain</span></button>
+    </nav>
+    <div class="recents-header"><span>Recents</span><button id="recentsSearchBtn" class="recents-icon-button" title="Search chats" data-icon="search"></button></div>
+    <input class="conversation-search" id="conversationSearch" type="search" placeholder="Search chats" aria-label="Search chats" autocomplete="off"/>
+    <div class="conversation-list" id="conversationList"></div>
+    <button class="sidebar-settings" id="sidebarSettingsBtn" data-icon="settings-2">
+      <div><strong>Compute settings</strong><span id="sidebarSettingsSub">Setup required</span></div>
+    </button>
+    <div class="provider-note " id="providerNote"><span></span><p id="providerNoteText">Checking local core…</p></div>
+  </aside>
+
+  <main class="main-panel">
+    <header class="topbar">
+      <button class="sidebar-toggle" id="sidebarToggleBtn" aria-label="Collapse sidebar" aria-pressed="false" title="Collapse sidebar (Ctrl+B)" data-icon="panel-left-close"></button>
+      <button class="mobile-nav-button" id="mobileNavBtn" aria-label="Open navigation" data-icon="menu"></button>
+      <div class="topbar__title">
+        <strong id="topbarTitle">New chat</strong>
+        <span id="topbarSubtitle">Boss Agent - Automatic routing</span>
+      </div>
+      <div class="topbar__actions">
+        <button class="provider-chip " id="providerChip" title="Compute settings"><span></span><span id="providerChipLabel">Connect a provider</span></button>
+        <button class="icon-control " id="previewToggleBtn" aria-label="Toggle live preview" data-icon="monitor"></button>
+        <button class="icon-control " id="activityToggleBtn" aria-label="Toggle run activity" data-icon="panel-right"></button>
+      </div>
+    </header>
+    <div class="page-root" id="pageRoot"></div>
+  </main>
+
+  <aside class="work-panel" id="workPanel" aria-label="Live work panel">
+    <div class="work-panel__header">
+      <div class="work-panel__tabs" role="tablist">
+        <button class="is-active" data-wtab="trace" role="tab">Trace</button>
+        <button data-wtab="preview" role="tab" data-icon="monitor"><span>Preview</span></button>
+      </div>
+      <button class="icon-control work-panel-close" id="workPanelCloseBtn" aria-label="Close live work panel" data-icon="x"></button>
+    </div>
+    <div class="work-panel__body" id="workPanelBody"></div>
+  </aside>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<div class="dialog-backdrop" id="dialogBackdrop" hidden></div>
+
+<script src="js/data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
