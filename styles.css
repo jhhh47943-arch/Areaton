@@ -104,6 +104,8 @@
 .routing-controls{align-items:center;gap:8px;min-width:0;display:flex}
 .boss-mode-button{color:#a4a39c;cursor:pointer;background:#242422;border:1px solid #4a4944;border-radius:9px;align-items:center;gap:6px;min-height:30px;padding:0 9px;font-size:10px;display:inline-flex}
 .boss-mode-button.is-active{color:#e0e5ff;background:#303750;border-color:#6d77a6;box-shadow:inset 0 0 0 1px #96a5eb1f}
+.web-search-button{color:#a4a39c;cursor:pointer;background:#242422;border:1px solid #4a4944;border-radius:9px;align-items:center;gap:6px;min-height:30px;padding:0 9px;font-size:10px;display:inline-flex}
+.web-search-button.is-active{color:#d7f2de;background:#23352a;border-color:#4d7a5f;box-shadow:inset 0 0 0 1px #7fd49a1f}
 .model-select{color:#aaa9a2;align-items:center;gap:5px;display:flex}
 .model-select.is-automatic{opacity:.5}
 .model-select select{appearance:none;max-width:240px;color:inherit;cursor:pointer;background:0 0;border:0;outline:0;font-size:10px}

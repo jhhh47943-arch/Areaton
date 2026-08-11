@@ -676,5 +676,34 @@ NX_ENGINE.api = (() => {
     }
   }
 
-  return { test, streamChat, imageUrl, pollinationsChat };
+  function cleanSearchQuery(q) {
+    let s = String(q || "").trim();
+    s = s.replace(/^(please\s+)?(can you|could you|do you know|tell me|search for|search the web for|look up|find out|what is|what are|what's|who is|who's|whose|which|when did|when was|when is|where is|where are|how to|how do|how does|how is|why is|why does)\s+/i, "");
+    s = s.replace(/[?.!]+$/, "").trim();
+    return s || String(q || "").trim();
+  }
+
+  async function webSearch(query) {
+    const ac = new AbortController();
+    const t = setTimeout(() => ac.abort(), 6000);
+    try {
+      const url = "https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=" +
+        encodeURIComponent(cleanSearchQuery(query)) + "&gsrlimit=3&prop=extracts&exintro=1&explaintext=1&exlimit=3&format=json&origin=*";
+      const res = await fetch(url, { signal: ac.signal });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const j = await res.json();
+      const pages = j.query && j.query.pages ? Object.values(j.query.pages).sort((a, b) => a.index - b.index) : [];
+      const parts = [];
+      for (const p of pages) {
+        if (p && p.extract && parts.length < 3) parts.push("### " + (p.title || "") + "\n" + p.extract.slice(0, 800));
+      }
+      return parts.join("\n\n");
+    } catch (e) {
+      return "";
+    } finally {
+      clearTimeout(t);
+    }
+  }
+
+  return { test, streamChat, imageUrl, pollinationsChat, webSearch };
 })();

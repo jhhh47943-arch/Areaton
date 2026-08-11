@@ -115,6 +115,7 @@ function loadState() {
         providerId: "demo",
         computeMode: "X-HYBRID",
         bossMode: true,
+        webSearch: true,
         model: "auto",
         conversations: [],
         activeConvId: null,
@@ -132,6 +133,7 @@ function loadState() {
     providerId: "demo",
     computeMode: "X-HYBRID",
     bossMode: true,
+    webSearch: true,
     model: "auto",
     conversations: [],
     activeConvId: null,
@@ -349,6 +351,7 @@ function renderComposer(ws, empty) {
     '<div class="composer-toolbar">' +
       '<div class="routing-controls">' +
         '<button class="boss-mode-button ' + (state.bossMode ? "is-active" : "") + '" id="bossModeBtn" aria-label="Boss Agent mode" aria-pressed="' + state.bossMode + '">' + icon("crown", 14) + " Boss Agent</button>" +
+        '<button class="web-search-button ' + (state.webSearch ? "is-active" : "") + '" id="webSearchBtn" aria-label="Web search" aria-pressed="' + state.webSearch + '" title="Search the web for answers">' + icon("globe", 13) + " Web</button>" +
         '<label class="model-select ' + (state.model === "auto" ? "is-automatic" : "") + '">' + icon("cpu", 14) +
           '<select id="modelSelect" aria-label="AI model"></select>' + icon("chevron-down", 13) +
         "</label>" +
@@ -374,6 +377,11 @@ function renderComposer(ws, empty) {
   if ($("setupCallout")) $("setupCallout").addEventListener("click", () => navigate("settings"));
   $("bossModeBtn").addEventListener("click", () => {
     state.bossMode = !state.bossMode;
+    save();
+    renderPage("chat");
+  });
+  $("webSearchBtn").addEventListener("click", () => {
+    state.webSearch = !state.webSearch;
     save();
     renderPage("chat");
   });
@@ -480,11 +488,14 @@ async function executeRun(conv, userMsg) {
           const msg = describeApiError(state.providerId, err);
           toast(msg);
           finalAnswer = currentRunAnswer + "\n\n_Note: the connected AI service couldn't be reached (" + ((err && err.message) || "request failed") + "), so this is an offline response. Check your API key and try again._";
+        } else if (run._webContext) {
+          finalAnswer = "Here's what I found online about \u201c" + userMsg + "\u201d:\n\n" + run._webContext.slice(0, 700) +
+            "\n\n_Note: the free AI service is busy right now, so this is a summary of the web search results. Connect an API key in Settings for real-time answers._";
         } else {
           finalAnswer = currentRunAnswer + "\n\n_Note: the free AI service is busy or unavailable right now — this is an offline response. Connect an API key in Settings for real-time answers._";
         }
         assistantMsg.content = "";
-        await streamAnswer(assistantMsg, currentRunAnswer);
+        await streamAnswer(assistantMsg, finalAnswer);
       }
     }
   } finally {
@@ -568,6 +579,16 @@ async function streamRealAnswer(msg, run, userText) {
     contentNode.innerHTML = nxRenderMd(acc) + '<span class="caret"></span>';
     scroll.scrollTop = scroll.scrollHeight;
   };
+  if (state.webSearch && run.department !== "visual") {
+    const context = await NX_ENGINE.api.webSearch(userText);
+    if (context) {
+      run._webContext = context;
+      messages[1] = {
+        role: "user",
+        content: "Question: " + userText + "\n\nUse the web search results below to answer accurately, and mention specific facts you found.\n\nWEB SEARCH RESULTS:\n" + context,
+      };
+    }
+  }
   if (key) await NX_ENGINE.api.streamChat(pid, key, messages, push, model);
   else await NX_ENGINE.api.pollinationsChat(messages, push);
   if (!stopRequested) {
