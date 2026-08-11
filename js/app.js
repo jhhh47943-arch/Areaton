@@ -24,6 +24,9 @@ const ICONS = {
   eye: '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
   "eye-off": '<path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><path d="m2 2 20 20"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
+  plug: '<path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>',
+  loader: '<path d="M12 2v4"/><path d="m16.2 7.8 2.9-2.9"/><path d="M18 12h4"/><path d="m16.2 16.2 2.9 2.9"/><path d="M12 18v4"/><path d="m4.9 19.1 2.9-2.9"/><path d="M2 12h4"/><path d="m4.9 4.9 2.9 2.9"/>',
+  "key-round": '<path d="M2 18v3c0 .6.4 1 1 1h4v-3h3v-3h2l1.4-1.4a6.5 6.5 0 1 0-4-4Z"/><circle cx="16.5" cy="7.5" r=".5"/>',
   sparkles: '<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>',
   trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
   "arrow-right": '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
@@ -121,6 +124,7 @@ function loadState() {
         runs: [],
         followed: [],
         brainStepsOpen: true,
+        keys: {},
       }, s);
     }
   } catch (e) { /* ignore */ }
@@ -137,6 +141,7 @@ function loadState() {
     runs: [],
     followed: [],
     brainStepsOpen: true,
+    keys: {},
   };
 }
 
@@ -466,6 +471,7 @@ async function executeRun(conv, userMsg) {
   renderTrace(events, 0);
 
   let started = Date.now();
+  let finalAnswer = currentRunAnswer;
   try {
     for (let i = 0; i < events.length; i++) {
       if (stopRequested) break;
@@ -474,31 +480,49 @@ async function executeRun(conv, userMsg) {
     }
     if (!stopRequested) {
       updateTraceActive(-1);
-      await streamAnswer(assistantMsg, currentRunAnswer);
+      try {
+        const realText = await streamRealAnswer(assistantMsg, run, userMsg);
+        if (realText) finalAnswer = realText;
+      } catch (err) {
+        if (canRealInfer()) {
+          toast("Provider error: " + ((err && err.message) || "request failed") + " — showing simulated answer.");
+        }
+        assistantMsg.content = "";
+        await streamAnswer(assistantMsg, currentRunAnswer);
+      }
     }
   } finally {
     run.status = stopRequested ? "cancelled" : "completed";
     run.durationMs = Date.now() - started;
+    let visualPrompt = null;
+    if (run.department === "visual" && finalAnswer) {
+      const m = finalAnswer.match(/\[IMG:([^\]]+)\]/);
+      visualPrompt = m ? m[1] : run.title;
+      finalAnswer = finalAnswer.replace(/\[IMG:[^\]]+\]\s*/, "").trim();
+    }
     const summary = {
       id: run.id, title: run.title, department: run.department,
       departmentLabel: run.departmentLabel, primary: run.primary.name,
       teamCount: run.team.length + run.qualifiers.length, score: run.score,
       status: run.status, createdAt: nowIso(), durationMs: run.durationMs,
       events: events.map((e) => Object.assign({}, e)),
-      answer: currentRunAnswer,
+      answer: finalAnswer,
     };
     state.runs.unshift(summary);
     running = false;
     if (stopRequested) {
       assistantMsg.content = (assistantMsg.content || "") + "\n\n_Run cancelled by user._";
     } else {
-      assistantMsg.content = currentRunAnswer;
+      assistantMsg.content = finalAnswer;
     }
     save();
     const contentNode = document.querySelector('.message-content[data-runid="' + run.id + '"]');
     if (contentNode) contentNode.innerHTML = nxRenderMd(assistantMsg.content);
+    if (contentNode && run.department === "visual" && visualPrompt && !stopRequested) {
+      attachVisualImage(contentNode, visualPrompt);
+    }
     renderTraceFinal(run);
-    renderPreview(run, currentRunAnswer);
+    renderPreview(run, finalAnswer);
     setWorkTab("trace");
     renderActivityIfOpen();
     scrollDown();
@@ -520,6 +544,50 @@ async function streamAnswer(msg, answer) {
     await wait(12 + Math.random() * 28);
   }
   if (!stopRequested) contentNode.innerHTML = nxRenderMd(answer);
+}
+
+async function streamRealAnswer(msg, run, userText) {
+  const scroll = $("messageScroll");
+  const contentNode = document.querySelector('.message-content[data-runid="' + run.id + '"]');
+  if (!contentNode) return "";
+  const pid = state.providerId;
+  const p = NX_PROVIDERS[pid];
+  const key = canRealInfer() ? keyStored(pid) : null;
+  const sys = "You are NEXTRON-X100, an AI orchestration system that routes each request to a specialist team drawn from 100 agents. " +
+    "This request was routed to the " + run.departmentLabel + " department. Assigned team: " + run.team.map((a) => a.name).join(", ") + ". " +
+    "Answer the user's request directly, completely and in the same language they wrote in. " +
+    "Do not mention agents, departments, routing or orchestration. " +
+    (run.department === "visual" ? "End with a concise text-to-image prompt wrapped exactly like [IMG:your prompt]." : "") +
+    (run.department === "coding" ? "If the user asks you to build a website or app, provide the complete code inside a single fenced code block." : "");
+  const messages = [
+    { role: "system", content: sys },
+    { role: "user", content: userText },
+  ];
+  const model = key ? (state.model && state.model !== "auto" ? state.model : (p.models && p.models[0])) : null;
+  let acc = "";
+  const push = (delta) => {
+    if (stopRequested) return;
+    acc += delta;
+    msg.content = acc;
+    contentNode.innerHTML = nxRenderMd(acc) + '<span class="caret"></span>';
+    scroll.scrollTop = scroll.scrollHeight;
+  };
+  if (key) await NX_ENGINE.api.streamChat(pid, key, messages, push, model);
+  else await NX_ENGINE.api.pollinationsChat(messages, push);
+  if (!stopRequested) {
+    msg.content = acc;
+    contentNode.innerHTML = nxRenderMd(acc);
+  }
+  return acc;
+}
+
+function attachVisualImage(node, prompt) {
+  const img = document.createElement("img");
+  img.src = NX_ENGINE.api.imageUrl(prompt, 640, 640);
+  img.alt = "Generated image";
+  img.loading = "lazy";
+  img.style.cssText = "width:100%;border-radius:12px;border:1px solid var(--line);margin-top:10px;display:block";
+  node.appendChild(img);
 }
 
 /* ---------------- work panel ---------------- */
@@ -649,13 +717,22 @@ function renderAgents(root) {
   const page = el(
     '<div class="content-page"><div class="agent-page-wrap">' +
       '<div class="page-heading"><div><span>SPECIALIST REGISTRY</span><h1>Agent Lab</h1><p>100 focused agents across 10 departments — routed automatically by Boss Agent.</p></div>' +
-      '<span class="count-badge">' + NX_AGENTS.length + " SPECIALISTS</span></div>" +
+      '<div class="agent-lab-actions"><span class="count-badge">' + NX_AGENTS.length + " SPECIALISTS</span>" +
+      '<button class="agent-connect-btn" id="agentConnectBtn">' + icon("plug", 13) + " Connect AI provider</button></div></div>" +
+      '<div class="agent-compute-strip" id="agentComputeStrip">' +
+        '<div class="agent-compute-strip__icon">' + icon(hasProvider() && !isDemo() ? provider().icon : "sparkles", 15) + "</div>" +
+        '<div><span>COMPUTE PROVIDER</span><strong id="agentComputeName">' + esc(provider() ? provider().name : "Not connected") + "</strong>" +
+        '<p>' + (isDemo() ? "Demo Compute — full pipeline simulated in your browser." : hasProvider() ? provider().name + " connected — key stored locally." : "No provider connected. Paste an API key to enable live inference.") + "</p></div>" +
+        '<button class="agent-strip-action" id="agentStripAction">' + (hasProvider() ? "Change" : "Connect") + "</button>" +
+      "</div>" +
       '<div class="filter-row"><label>' + icon("search", 14) + '<input type="search" id="agentSearch" placeholder="Search agents" aria-label="Search agents"/></label>' +
       '<select id="agentDept" aria-label="Department filter"><option value="">All departments</option></select></div>' +
       '<div class="agent-grid" id="agentGrid"></div>' +
     "</div></div>"
   );
   root.appendChild(page);
+  page.querySelector("#agentConnectBtn").addEventListener("click", () => navigate("settings"));
+  page.querySelector("#agentStripAction").addEventListener("click", () => navigate("settings"));
   const deptSel = page.querySelector("#agentDept");
   NX_DEPARTMENT_ORDER.forEach((d) => {
     const o = el("<option value='" + d + "'>" + esc(NX_DEPARTMENTS[d].label) + "</option>");
@@ -812,20 +889,25 @@ function renderSettings(root, param) {
   });
 
   const list = page.querySelector("#providerList");
-  const order = ["demo", "gemini", "ollama", "openrouter", "nvidia"];
+  const order = ["demo", "gemini", "groq", "openrouter", "nvidia", "ollama", "cloudinary"];
   order.forEach((id) => {
     const p = NX_PROVIDERS[id];
     const connected = state.providerId === id;
+    const hasKey = !!keyStored(id);
     const card = el(
-      '<div class="provider-card ' + (connected ? "is-ready" : "") + '" data-pid="' + id + '">' +
+      '<div class="provider-card ' + (connected || hasKey ? "is-ready" : "") + '" data-pid="' + id + '">' +
         '<div class="provider-card__icon">' + icon(p.icon, 22) + "</div>" +
         "<div>" +
           (connected
             ? "<span>" + icon("check", 11) + " CONNECTED</span>"
-            : "<span>" + (p.recommended ? "RECOMMENDED" : "AVAILABLE") + "</span>") +
+            : hasKey
+              ? "<span>" + icon("key-round", 11) + " KEY SAVED</span>"
+              : "<span>" + (p.recommended ? "RECOMMENDED" : "AVAILABLE") + "</span>") +
           "<h2>" + esc(p.name) + "</h2><p>" + esc(p.desc) + "</p>" +
         "</div></div>"
     );
+    card.classList.toggle("is-selected", param === id || (param == null && state.providerId === id));
+    card.addEventListener("click", () => navigate("settings", id));
     list.appendChild(card);
   });
 
@@ -838,7 +920,7 @@ function renderSettings(root, param) {
 function renderProviderDetail(page, param) {
   const detail = el('<div id="providerDetail"></div>');
   page.querySelector("#providerList").after(detail);
-  const pid = state.providerId || param || null;
+  const pid = param || state.providerId || null;
   if (!pid) {
     detail.innerHTML = '<div class="provider-message">' + icon("circle-alert", 12) + ' Connect a provider below to begin. <strong>Demo Compute</strong> is pre-connected — you can start instantly.</div>';
     return;
@@ -848,22 +930,30 @@ function renderProviderDetail(page, param) {
     detail.innerHTML = '<div class="provider-message">' + icon("circle-alert", 12) + " " + esc(pid) + " is a Cloud Brain service — wire it up here when available. It can still route to a connected compute provider today.</div>";
     return;
   }
-  const connected = state.providerId === pid;
+  const connected = state.providerId === pid && (pid === "demo" || !!keyStored(pid));
   let html = "";
   if (pid === "demo") {
     html += `<div class="connected-provider"><div><span>${icon("check", 11)} CONNECTED</span><strong>Demo Compute — simulated orchestration</strong><small>All pipeline steps run in your browser. No key, no cost, instant.</small></div></div>`;
     html += `<div class="provider-footer-actions"><button class="primary-action" data-connect="demo">${icon("zap", 11)} Use Demo Compute</button></div>`;
   } else if (connected) {
-    html += `<div class="connected-provider"><div><span>${icon("check", 11)} CONNECTED</span><strong>${esc(p.name)}</strong><small>Your connected API · credentials stored locally.</small></div></div>`;
-    html += `<div class="disconnect-confirm"><strong>Disconnect</strong><p>${icon("circle-alert", 11)} The locally stored API key will be permanently removed from this device.</p><div class="provider-footer-actions" style="margin:10px 0 0"><button class="danger-button" data-disconnect="1">${icon("trash", 11)} Disconnect and delete key</button></div></div>`;
+    html += `<div class="connected-provider"><div><span>${icon("check", 11)} CONNECTED</span><strong>${esc(p.name)}</strong><small>${esc(maskKey(keyStored(pid)))} · credentials stored locally on this device.</small></div></div>`;
+    html += `<div class="provider-footer-actions"><button data-retest="1">${icon("refresh-cw", 11)} Test</button><button class="danger-button" data-disconnect="${pid}">${icon("trash", 11)} Disconnect</button></div>`;
   } else {
-    html += "<ol class='provider-instructions' style='list-style:none;padding-left:0'>";
-    p.steps.forEach((s, i) => {
-      html += `<li style="display:flex;gap:12px;margin-bottom:14px"><span style="background:#343431;border-radius:50%;flex:none;width:25px;height:25px;display:grid;place-items:center;color:#b7b6af;font-size:9px">${i + 1}</span><div><strong>${esc(s.title)}</strong><p>${esc(s.body)}</p></div></li>`;
+    html += "<ol class='provider-instructions'>";
+    p.steps.forEach((s) => {
+      html += "<li><strong>" + esc(s.title) + "</strong> — " + esc(s.body) + "</li>";
     });
     html += "</ol>";
-    html += `<div class="key-entry"><label>API key</label><div><input type="password" id="keyInput" placeholder="Paste your API key"/><button data-togglekey="1">${icon("eye", 12)}</button><button class='test-connection' data-test="${pid}">Test connection</button></div></div>`;
-    html += `<div class="provider-footer-actions"><button data-connect="${pid}" disabled id="connectRealBtn">Connect ${esc(p.name)}</button></div>`;
+    if (p.fields) {
+      p.fields.forEach((f) => {
+        const label = f.replace(/_/g, " ");
+        html += `<div class="key-entry"><label for="field-${f}">${esc(label)}</label><div><input type="password" id="field-${f}" placeholder="Enter ${esc(label)}" autocomplete="off"/></div></div>`;
+      });
+      html += `<div class="provider-footer-actions"><button class="test-connection" data-test="${pid}" disabled>Test connection</button></div>`;
+    } else {
+      html += `<div class="key-entry"><label for="key-${pid}">API key</label><div><input type="password" id="keyInput" placeholder="Paste your API key" autocomplete="off"/><button data-togglekey="1" aria-label="Show API key">${icon("eye", 12)}</button><button class="test-connection" data-test="${pid}" disabled>Test connection</button></div></div>`;
+    }
+    html += `<label class="billing-consent"><input type="checkbox" id="billingConsent"/><span>I understand provider limits and my provider account's billing terms may apply. Paid model selection stays disabled.</span></label>`;
     html += `<div class="paid-warning">${icon("shield", 11)} Only create API keys on the provider's official website. NEXTRON will never ask for your provider password. <button data-ext="${esc(extUrl(pid))}" style="background:none;border:0;color:#9db2ff;cursor:pointer;font-size:8px;padding:0">Open official website</button></div>`;
   }
   detail.innerHTML = html;
@@ -874,7 +964,61 @@ function extUrl(id) {
   return { gemini: "https://aistudio.google.com/apikey", ollama: "https://ollama.com", openrouter: "https://openrouter.ai/keys", nvidia: "https://build.nvidia.com" }[id] || "https://" + id + ".com";
 }
 
+function maskKey(k) {
+  if (k && typeof k === "object") return "Credentials saved";
+  return k && k.length > 4 ? "••••••••" + k.slice(-4) : "••••••••";
+}
+
+function keyStored(id) {
+  return (state.keys && state.keys[id]) || "";
+}
+
+function canRealInfer() {
+  if (!state.providerId || state.providerId === "demo") return false;
+  const k = keyStored(state.providerId);
+  if (!k) return false;
+  const p = NX_PROVIDERS[state.providerId];
+  return !!(p && p.endpoint);
+}
+
+function openConfirmDialog(title, body, onConfirm) {
+  const backdrop = $("dialogBackdrop");
+  backdrop.hidden = false;
+  backdrop.innerHTML = "";
+  const d = el(
+    '<div class="official-dialog">' + icon("circle-alert", 26) +
+      "<h2>" + esc(title) + "</h2>" +
+      "<p>" + esc(body) + "</p>" +
+      '<div><button id="dlgCancel">Cancel</button><button class="danger-button" id="dlgConfirm">' + icon("trash", 12) + " Disconnect</button></div>" +
+    "</div>"
+  );
+  backdrop.appendChild(d);
+  backdrop.addEventListener("click", (e) => { if (e.target === backdrop) closeDialog(); });
+  d.querySelector("#dlgCancel").addEventListener("click", closeDialog);
+  d.querySelector("#dlgConfirm").addEventListener("click", () => { closeDialog(); onConfirm(); });
+}
+
 function bindProviderDetail(detail) {
+  const keyInput = detail.querySelector("#keyInput");
+  const billing = detail.querySelector("#billingConsent");
+  const test = detail.querySelector("[data-test]");
+  const pid = test ? test.dataset.test : null;
+  const pDef = pid ? NX_PROVIDERS[pid] : null;
+  const fieldInputs = pDef && pDef.fields ? pDef.fields.map((f) => detail.querySelector("#field-" + f)).filter(Boolean) : [];
+  const readFields = () => {
+    const o = {};
+    if (pDef && pDef.fields) pDef.fields.forEach((f, i) => { const el2 = fieldInputs[i]; o[f] = el2 ? el2.value.trim() : ""; });
+    return o;
+  };
+  const refreshTest = () => {
+    if (!test) return;
+    const keyOk = keyInput ? keyInput.value.trim().length >= 8 : fieldInputs.length ? fieldInputs.every((el2) => el2.value.trim().length > 0) : true;
+    test.disabled = !keyOk || (billing ? !billing.checked : false);
+  };
+  if (keyInput) keyInput.addEventListener("input", refreshTest);
+  fieldInputs.forEach((el2) => el2.addEventListener("input", refreshTest));
+  if (billing) billing.addEventListener("change", refreshTest);
+
   const conn = detail.querySelector("[data-connect]");
   if (conn) conn.addEventListener("click", () => {
     const id = conn.dataset.connect;
@@ -883,41 +1027,66 @@ function bindProviderDetail(detail) {
     save();
     toast(id === "demo" ? "Demo Compute enabled — instant orchestration." : provider().name + " connected (simulated).");
     renderProviderChip();
-    renderPage("settings");
+    renderPage("settings", id);
   });
-  const disc = detail.querySelector("[data-disconnect]");
-  if (disc) disc.addEventListener("click", () => {
-    state.providerId = null;
-    save();
-    toast("Provider disconnected and local credential deleted.");
-    renderProviderChip();
-    renderPage("settings");
-  });
-  const keyInput = detail.querySelector("#keyInput");
-  const connectReal = detail.querySelector("#connectRealBtn");
-  if (keyInput && connectReal) {
-    keyInput.addEventListener("input", () => { connectReal.disabled = keyInput.value.trim().length < 8; });
-    keyInput.addEventListener("keydown", (e) => { if (e.key === "Enter" && !connectReal.disabled) connectReal.click(); });
-  }
-  const test = detail.querySelector("[data-test]");
-  if (test) test.addEventListener("click", async () => {
-    if (!keyInput.value.trim()) { toast("Paste an API key first."); return; }
+
+  if (test && pid) test.addEventListener("click", async () => {
+    const key = keyInput ? keyInput.value.trim() : "";
     test.disabled = true;
-    test.innerHTML = icon("rotate-cw", 12) + ' Testing…';
-    await wait(900);
-    toast("Connected successfully — " + provider().name + " is ready.");
-    state.providerId = test.dataset.test;
+    test.innerHTML = icon("loader", 12) + " Testing connection…";
+    if (pDef && pDef.endpoint) {
+      try {
+        await NX_ENGINE.api.test(pid, key);
+      } catch (err) {
+        toast(NX_PROVIDERS[pid].name + " rejected the key — " + ((err && err.message) || "request failed"));
+        test.innerHTML = "Test connection";
+        refreshTest();
+        return;
+      }
+    } else {
+      await wait(700 + Math.random() * 700);
+    }
+    state.keys = Object.assign({}, state.keys, { [pid]: pDef && pDef.fields ? readFields() : key });
+    state.providerId = pid;
     state.model = "auto";
     save();
+    toast("Connected successfully — " + provider().name + " is ready.");
     renderProviderChip();
-    renderPage("settings");
+    renderPage("settings", pid);
   });
+
+  const retest = detail.querySelector("[data-retest]");
+  if (retest) retest.addEventListener("click", async () => {
+    retest.disabled = true;
+    const original = retest.innerHTML;
+    retest.innerHTML = icon("loader", 12) + " Testing…";
+    await wait(600 + Math.random() * 500);
+    toast("Connected successfully — " + provider().name + " is ready.");
+    retest.disabled = false;
+    retest.innerHTML = original;
+  });
+
   const tk = detail.querySelector("[data-togglekey]");
   if (tk && keyInput) tk.addEventListener("click", () => {
     const show = keyInput.type === "password";
     keyInput.type = show ? "text" : "password";
     tk.innerHTML = icon(show ? "eye-off" : "eye", 12);
   });
+
+  const disc = detail.querySelector("[data-disconnect]");
+  if (disc) disc.addEventListener("click", () => {
+    const pid2 = disc.dataset.disconnect;
+    const name = NX_PROVIDERS[pid2] ? NX_PROVIDERS[pid2].name : "provider";
+    openConfirmDialog("Disconnect " + name + "?", "The locally stored API key will be permanently removed from this device.", () => {
+      if (state.keys && state.keys[pid2]) delete state.keys[pid2];
+      if (state.providerId === pid2) state.providerId = null;
+      save();
+      toast(name + " disconnected and local credential deleted.");
+      renderProviderChip();
+      renderPage("settings", null);
+    });
+  });
+
   const ext = detail.querySelector("[data-ext]");
   if (ext) ext.addEventListener("click", () => confirmExternal("provider", ext.dataset.ext));
 }

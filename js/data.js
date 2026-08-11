@@ -144,6 +144,8 @@ const NX_PROVIDERS = {
       { title: "Paste the key", body: "Copy the key, return here, then paste and test." },
     ],
     models: ["gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash", "gemini-2.5-flash-lite"],
+    endpoint: "https://generativelanguage.googleapis.com/v1beta",
+    style: "gemini",
   },
   ollama: {
     id: "ollama", name: "Ollama", tag: "LOCAL · PRIVATE", recommended: false, cloud: false,
@@ -154,7 +156,9 @@ const NX_PROVIDERS = {
       { title: "Run a model", body: "Start a model such as llama3.3 or qwen3 in the Ollama app." },
       { title: "Refresh", body: "Return here and press Refresh Ollama to detect the running model." },
     ],
-    models: ["llama3.3-70b", "qwen3-32b", "mistral-nemo", "phi4"],
+    models: ["llama3.3", "qwen3-32b", "mistral-nemo", "phi4"],
+    endpoint: "http://localhost:11434",
+    style: "openai",
   },
   openrouter: {
     id: "openrouter", name: "OpenRouter", tag: "MULTI-MODEL", recommended: false, cloud: false,
@@ -166,6 +170,8 @@ const NX_PROVIDERS = {
       { title: "Paste the key", body: "Copy the key, return here, then paste and test." },
     ],
     models: ["deepseek/deepseek-chat", "openai/gpt-4o-mini", "anthropic/claude-3.5-sonnet", "meta-llama/llama-3.3-70b"],
+    endpoint: "https://openrouter.ai/api/v1",
+    style: "openai",
   },
   nvidia: {
     id: "nvidia", name: "NVIDIA NIM", tag: "HOSTED · GPU", recommended: false, cloud: false,
@@ -177,6 +183,35 @@ const NX_PROVIDERS = {
       { title: "Paste the key", body: "Copy the nvapi key, return here, then paste and test." },
     ],
     models: ["nvidia/llama-3.3-nemotron-super", "nvidia/nemotron-70b", "nvidia/sdxl-turbo"],
+    endpoint: "https://integrate.api.nvidia.com/v1",
+    style: "openai",
+  },
+  groq: {
+    id: "groq", name: "Groq", tag: "OPENAI-COMPATIBLE", recommended: false, cloud: false,
+    icon: "zap", accent: "#e2ad62",
+    desc: "Blazing-fast open models — Llama, Gemma and DeepSeek — through an OpenAI-compatible API."
+    + ("" )+".",
+    steps: [
+      { title: "Create an account", body: "Create or sign in to your Groq account." },
+      { title: "Create an API key", body: "Select Create API Key and name it NEXTRON-X100." },
+      { title: "Paste the key", body: "Copy it, return here, then paste and test." },
+    ],
+    models: ["llama-3.3-70b-versatile", "gemma2-9b-it", "deepseek-r1-distill-llama-70b", "llama-3.1-8b-instant"],
+    endpoint: "https://api.groq.com/openai/v1",
+    style: "openai",
+  },
+  cloudinary: {
+    id: "cloudinary", name: "Cloudinary", tag: "IMAGE CLOUD", recommended: false, cloud: true,
+    icon: "image", accent: "#6f91ff",
+    desc: "Media storage and transformation for generated images — link your dashboard credentials."
+    + ("" )+".",
+    steps: [
+      { title: "Open dashboard", body: "Sign in to Cloudinary and open your dashboard." },
+      { title: "Copy credentials", body: "Copy your Cloud name and API key from the dashboard." },
+      { title: "Paste", body: "Enter your credentials here to link media storage." },
+    ],
+    fields: ["cloud_name", "api_key", "api_secret"],
+    models: ["image-generation"],
   },
 };
 

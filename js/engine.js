@@ -529,3 +529,173 @@ The item **passes the release bar** at **${run.score}/10**. Two minor polish sug
     previewDoc,
   };
 })();
+
+/* ---------------- real provider API (browser-side) ---------------- */
+NX_ENGINE.api = (() => {
+  const META = {
+    gemini: { style: "gemini", endpoint: "https://generativelanguage.googleapis.com/v1beta", defaultModel: "gemini-2.5-flash" },
+    openrouter: { style: "openai", endpoint: "https://openrouter.ai/api/v1", defaultModel: "deepseek/deepseek-chat" },
+    groq: { style: "openai", endpoint: "https://api.groq.com/openai/v1", defaultModel: "llama-3.3-70b-versatile" },
+    nvidia: { style: "openai", endpoint: "https://integrate.api.nvidia.com/v1", defaultModel: "nvidia/llama-3.3-nemotron-super" },
+    ollama: { style: "openai", endpoint: "http://localhost:11434", defaultModel: "llama3.3" },
+  };
+  const meta = (id) => META[id] || null;
+
+  async function test(providerId, key) {
+    const m = meta(providerId);
+    if (!m) throw new Error("This provider has no live API to test.");
+    if (m.style === "gemini") {
+      const res = await fetch(m.endpoint + "/models/" + m.defaultModel + "?key=" + encodeURIComponent(key));
+      if (!res.ok) throw new Error("HTTP " + res.status + " " + (await res.text().catch(() => "")).slice(0, 120));
+      return true;
+    }
+    const res = await fetch(m.endpoint + "/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
+      body: JSON.stringify({ model: m.defaultModel, messages: [{ role: "user", content: "ping" }], max_tokens: 1, stream: false }),
+    });
+    if (!res.ok) throw new Error("HTTP " + res.status + " " + (await res.text().catch(() => "")).slice(0, 120));
+    return true;
+  }
+
+  async function streamChat(providerId, key, messages, onDelta, model) {
+    const m = meta(providerId);
+    if (!m) throw new Error("No live API configured for this provider.");
+    if (m.style === "gemini") return geminiStream(m, key, messages, onDelta, model);
+    return openaiStream(m, key, messages, onDelta, model);
+  }
+
+  async function openaiStream(m, key, messages, onDelta, model) {
+    const res = await fetch(m.endpoint + "/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
+      body: JSON.stringify({ model: model || m.defaultModel, messages, stream: true }),
+    });
+    if (!res.ok || !res.body) {
+      const text = await res.text().catch(() => "");
+      throw new Error("HTTP " + res.status + " " + text.slice(0, 160));
+    }
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let idx;
+      while ((idx = buffer.indexOf("\n")) !== -1) {
+        const line = buffer.slice(0, idx).trim();
+        buffer = buffer.slice(idx + 1);
+        if (!line.startsWith("data:")) continue;
+        const payload = line.slice(5).trim();
+        if (payload === "[DONE]") return;
+        try {
+          const json = JSON.parse(payload);
+          const delta = json.choices && json.choices[0] && json.choices[0].delta;
+          const text = (delta && (delta.content || delta.text)) || "";
+          if (text) onDelta(text);
+        } catch (e) { /* skip partial frames */ }
+      }
+    }
+  }
+
+  async function geminiStream(m, key, messages, onDelta, model) {
+    const sys = messages.find((x) => x.role === "system");
+    const contents = messages
+      .filter((x) => x.role === "user" || x.role === "assistant")
+      .map((x) => ({ role: x.role === "assistant" ? "model" : "user", parts: [{ text: x.content }] }));
+    const url = m.endpoint + "/models/" + (model || m.defaultModel) + ":streamGenerateContent?alt=sse&key=" + encodeURIComponent(key);
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ contents, systemInstruction: sys ? { parts: [{ text: sys.content }] } : undefined }),
+    });
+    if (!res.ok || !res.body) {
+      const text = await res.text().catch(() => "");
+      throw new Error("HTTP " + res.status + " " + text.slice(0, 160));
+    }
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let idx;
+      while ((idx = buffer.indexOf("\n")) !== -1) {
+        const line = buffer.slice(0, idx).trim();
+        buffer = buffer.slice(idx + 1);
+        if (!line.startsWith("data:")) continue;
+        const payload = line.slice(5).trim();
+        if (!payload) continue;
+        try {
+          const json = JSON.parse(payload);
+          const parts = json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts;
+          const text = parts ? parts.map((p) => p.text || "").join("") : "";
+          if (text) onDelta(text);
+        } catch (e) { /* skip */ }
+      }
+    }
+  }
+
+  function imageUrl(prompt, w, h) {
+    return "https://image.pollinations.ai/prompt/" + encodeURIComponent(prompt) + "?width=" + (w || 768) + "&height=" + (h || 768) + "&nologo=true";
+  }
+
+  async function pollinationsChat(messages, onDelta) {
+    const sys = messages.find((m) => m.role === "system");
+    const chat = messages.filter((m) => m.role !== "system");
+    const withTimeout = (controller) => setTimeout(() => controller.abort(), 8000);
+    try {
+      const ac = new AbortController();
+      const t = withTimeout(ac);
+      const res = await fetch("https://text.pollinations.ai/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: chat, model: "openai", stream: true, system: sys ? sys.content : undefined }),
+        signal: ac.signal,
+      });
+      clearTimeout(t);
+      if (res.ok && res.body) {
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          let idx;
+          while ((idx = buffer.indexOf("\n")) !== -1) {
+            const line = buffer.slice(0, idx).trim();
+            buffer = buffer.slice(idx + 1);
+            if (!line.startsWith("data:")) continue;
+            const payload = line.slice(5).trim();
+            if (!payload || payload === "[DONE]") continue;
+            try {
+              const json = JSON.parse(payload);
+              const delta = json.choices && json.choices[0] && json.choices[0].delta;
+              const text = (delta && delta.content) || "";
+              if (text) onDelta(text);
+            } catch (e) { /* skip */ }
+          }
+        }
+        return;
+      }
+    } catch (e) { /* fall back to simple GET */ }
+    const lastUser = chat.slice().reverse().find((m) => m.role === "user");
+    if (!lastUser) throw new Error("No user message");
+    const ac = new AbortController();
+    const t = setTimeout(() => ac.abort(), 8000);
+    try {
+      const res = await fetch("https://text.pollinations.ai/" + encodeURIComponent(lastUser.content), { headers: { Accept: "text/plain" }, signal: ac.signal });
+      if (!res.ok) throw new Error("Pollinations HTTP " + res.status);
+      const text = await res.text();
+      if (!text) throw new Error("Empty response from Pollinations");
+      onDelta(text);
+    } finally {
+      clearTimeout(t);
+    }
+  }
+
+  return { test, streamChat, imageUrl, pollinationsChat };
+})();
