@@ -462,30 +462,24 @@ async function executeRun(conv, userMsg) {
   save();
   renderConversationList();
   renderChat($("pageRoot"));
-  openWorkPanel("trace");
 
   const scroll = $("messageScroll");
   const scrollDown = () => { scroll.scrollTop = scroll.scrollHeight; };
 
-  openWorkPanel("trace");
   renderTrace(events, 0);
 
   let started = Date.now();
   let finalAnswer = currentRunAnswer;
   try {
-    for (let i = 0; i < events.length; i++) {
-      if (stopRequested) break;
-      updateTraceActive(i);
-      await wait(300 + Math.random() * 420);
-    }
     if (!stopRequested) {
-      updateTraceActive(-1);
       try {
         const realText = await streamRealAnswer(assistantMsg, run, userMsg);
         if (realText) finalAnswer = realText;
       } catch (err) {
         if (canRealInfer()) {
-          toast("Provider error: " + ((err && err.message) || "request failed") + " — showing simulated answer.");
+          const msg = describeApiError(state.providerId, err);
+          toast(msg);
+          finalAnswer = currentRunAnswer + "\n\n_Note: the connected AI service couldn't be reached (" + ((err && err.message) || "request failed") + "), so this is an offline response. Check your API key and try again._";
         }
         assistantMsg.content = "";
         await streamAnswer(assistantMsg, currentRunAnswer);
@@ -523,7 +517,6 @@ async function executeRun(conv, userMsg) {
     }
     renderTraceFinal(run);
     renderPreview(run, finalAnswer);
-    setWorkTab("trace");
     renderActivityIfOpen();
     scrollDown();
   }
@@ -565,6 +558,7 @@ async function streamRealAnswer(msg, run, userText) {
   ];
   const model = key ? (state.model && state.model !== "auto" ? state.model : (p.models && p.models[0])) : null;
   let acc = "";
+  contentNode.innerHTML = '<span class="caret"></span>';
   const push = (delta) => {
     if (stopRequested) return;
     acc += delta;
@@ -981,6 +975,17 @@ function canRealInfer() {
   return !!(p && p.endpoint);
 }
 
+function describeApiError(pid, err) {
+  const name = (NX_PROVIDERS[pid] && NX_PROVIDERS[pid].name) || pid || "Provider";
+  const msg = (err && err.message) || "request failed";
+  if (/failed to fetch|load failed|networkerror/i.test(msg)) {
+    if (pid === "nvidia") return name + " can't be reached from a web browser (NVIDIA blocks CORS). Use Gemini, Groq, or OpenRouter instead.";
+    return name + " couldn't be reached — check your network or that the provider allows browser requests.";
+  }
+  if (/401|403/.test(msg)) return name + " rejected the key — " + msg;
+  return name + " error — " + msg;
+}
+
 function openConfirmDialog(title, body, onConfirm) {
   const backdrop = $("dialogBackdrop");
   backdrop.hidden = false;
@@ -1038,7 +1043,7 @@ function bindProviderDetail(detail) {
       try {
         await NX_ENGINE.api.test(pid, key);
       } catch (err) {
-        toast(NX_PROVIDERS[pid].name + " rejected the key — " + ((err && err.message) || "request failed"));
+        toast(describeApiError(pid, err));
         test.innerHTML = "Test connection";
         refreshTest();
         return;

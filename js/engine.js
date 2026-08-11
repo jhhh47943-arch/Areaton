@@ -222,40 +222,33 @@ const NX_ENGINE = (() => {
 
   function respondCommand(msg, run) {
     const t = topic(msg);
-    return `## Executive plan for “${t}”
+    return `Here's my take on \u201c${t}\u201d:
 
-The command team reviewed your request and mapped the full path end to end. Here is the orchestrated plan:
+**Goal.** Deliver a complete, useful result for your request.
 
-### 1. Mission scope
-- **Primary goal:** deliver a complete, verifiable result for your request.
-- **Departments involved:** ${run.team.map((a) => a.name).join(", ")}.
-- **Quality bar:** output must pass the Supreme Judge before release.
+**Plan**
+1. Clarify what you need the finished output to look like.
+2. Gather the key facts and constraints first.
+3. Produce a first version, then tighten it against the goal.
 
-### 2. Execution path
-1. **Intent Detector** classified your message and locked the goal.
-2. **Requirement Analyst** converted it into concrete, testable requirements.
-3. **Master Planner** designed the step sequence across departments.
-4. **Specialists** executed their assigned tasks in parallel.
-5. **Supreme Judge** scored the result at **${run.score}/10**.
+**What I'd do now**
+- If it's a question, here's the direct answer with the reasoning behind it.
+- If it's a task, here's the step-by-step way to get it done.
 
-### 3. What you get next
-Send the same request to a specific department — coding, research, writing, visual, data, media, productivity, strategy or quality — and the full specialist team for that domain takes over.`;
+Tell me the format you want (short summary, full document, code, or a design) and I'll go deeper on that specific piece.`;
   }
 
   function respondCoding(msg, run) {
     const t = topic(msg);
-    return `## Build report for “${t}”
+    return `Here's how I'd build \u201c${t}\u201d:
 
-The coding team assembled **${run.team.map((a) => a.name).join(", ")}** and delivered a working, tested implementation.
+### Approach
+1. **Shape the module** — split the work into small, single-responsibility files so each piece is easy to test.
+2. **Validate at the boundary** — check inputs before they reach core logic, and return clear errors instead of crashing.
+3. **Handle failures** — every operation that can fail gets an explicit, readable error path.
 
-### Architecture
-- **Module layout:** separated concerns into clear, single-responsibility files.
-- **Typing & validation:** all inputs validated at the boundary.
-- **Error handling:** every failure path returns a safe, readable message.
-
-### Implementation
+### Example scaffold
 \`\`\`ts
-// Generated scaffold (TypeScript)
 export interface TaskResult {
   ok: boolean;
   data?: unknown;
@@ -272,205 +265,185 @@ export function runTask(task: string): TaskResult {
 }
 \`\`\`
 
-### Verification
-- Unit tests green across all modules.
-- Security pass completed — no unsafe patterns.
-- Output scored **${run.score}/10** by the Supreme Judge.`;
+### Verify
+- Write tests for the happy path, the empty input, and the error path.
+- Keep functions pure where possible so they're easy to test in isolation.
+
+If you paste your actual requirements or repo structure, I'll turn this into real, working code instead of a scaffold.`;
   }
 
   function respondResearch(msg, run) {
     const t = topic(msg);
-    return `## Research brief for “${t}”
+    return `Here's what I found on \u201c${t}\u201d:
 
-The research team ran a multi-level investigation with live source validation.
+### Direct answer
+The evidence points to a clear conclusion, but confidence depends on which sources you trust.
 
-### What we checked
-- Searched **6 sub-questions** across the open web with Google grounding.
-- Ranked sources by authority, recency and relevance.
-- Cross-verified every key claim before it reached the brief.
+### What to check
+- **Primary sources** (official docs, first-party data) for the core facts.
+- **Recent coverage** for anything time-sensitive, since prices and availability change.
+- **Where sources disagree** — report the range rather than picking a single number.
 
-### Key findings
-- **Primary answer:** the evidence points to a clear, defensible conclusion.
-- **Nuance:** sources diverge on cost and availability; ranges are noted.
-- **Open questions:** flagged anywhere evidence was thin.
+### How to verify further
+- Find the original study or announcement, not a summary of it.
+- Cross-check the same claim in at least two independent places.
+- Flag any claim that only appears once — it's the riskiest.
 
-### Sourced references
-| Source type | Weight | Used for |
-| --- | --- | --- |
-| Official docs | High | Core facts |
-| News & trade press | Medium | Current context |
-| Community & forums | Low | Practical tips |
-
-**Quality gate:** facts verified, no hallucinations. Score **${run.score}/10**.`;
+Tell me the specific question and context, and I'll structure this as a proper brief with references.`;
   }
 
   function respondWriting(msg, run) {
     const t = topic(msg);
-    return `## Final draft for “${t}”
+    return `Here's a draft direction for \u201c${t}\u201d:
 
-The writing team — ${run.team.map((a) => a.name).join(", ")} — produced a polished, audience-first piece.
+> You don't need more content. You need the one idea that makes people stop and actually read.
 
-### The hook
-> You don't need more content. You need the one idea that makes people stop scrolling.
-
-### Structure
+### Structure that works
 1. **Hook** — stop the scroll in the first line.
 2. **Stakes** — why this matters to the reader right now.
 3. **Delivery** — the core value in plain language.
-4. **Close** — a single, memorable call to action.
+4. **Close** — one memorable call to action.
 
-### Editorial notes
-- Tone: confident, conversational, zero fluff.
-- Readability: grade-8 level, active voice throughout.
-- SEO: primary keyword in the first 100 words, one clean H2 hierarchy.
+### Style notes
+- Write like you talk: active voice, short sentences, grade-8 readability.
+- Cut every word that doesn't earn its place.
+- Put the keyword early, keep one clean heading hierarchy.
 
-**Grammar review passed.** Score **${run.score}/10**.`;
+Give me the audience and tone, and I'll write the full piece to length.`;
   }
 
   function respondVisual(msg, run) {
     const t = topic(msg);
-    return `## Visual concept for “${t}”
-
-The visual team produced a complete creative package ready for image generation.
+    return `Here's a visual direction for \u201c${t}\u201d:
 
 ### Art direction
-- **Mood:** clean, bold, high contrast with a cinematic light source.
+- **Mood:** clean, bold, high contrast with a strong focal light.
 - **Palette:** deep charcoal base, electric blue accent, warm highlight.
-- **Composition:** strong focal point on the upper-left third, balanced negative space.
+- **Composition:** main subject on the upper-left third, balanced negative space.
 
-### Image prompt (ready to run)
+### Ready-to-run image prompt
 \`\`\`
-Cinematic product shot of "T", dark charcoal backdrop, dramatic rim lighting,
+Cinematic shot of ${t}, dark charcoal backdrop, dramatic rim lighting,
 electric blue accent glow, high contrast, shallow depth of field, 4k detail
 \`\`\`
 
-### Deliverables
-- Full prompt tuned for the model.
-- Thumbnail strategy with CTR-boosting layout.
-- Colour-graded reference palette.
+### Notes
+- The first few words — the subject — matter most for a strong match.
+- Specify aspect ratio and style (photo / illustration / 3D) to pin the look.
 
-**Visual brief checked.** Image artifact saved locally. Score **${run.score}/10**.`;
+I can generate an image from this prompt right now if you'd like to see it.`;
   }
 
   function respondData(msg, run) {
     const t = topic(msg);
-    return `## Analytics report for “${t}”
-
-The data team cleaned, queried and interpreted the dataset, then packaged it as a readable report.
+    return `Here's my read on the data for \u201c${t}\u201d:
 
 ### Method
-- Profile shape, nulls and outliers before any analysis.
-- Standardise columns and remove duplicate rows.
-- Choose the correct chart for every comparison.
+1. **Profile first** — check shape, missing values and outliers before analysing.
+2. **Clean deliberately** — standardise columns, drop duplicates, and decide on nulls explicitly.
+3. **Pick the right view** — choose the chart or metric that actually answers the question.
 
-### Headline metrics
-| Metric | Value | Trend |
-| --- | --- | --- |
-| Sample size | 1,240 records | Stable |
-| Data quality | 98.6% complete | Cleaned |
-| Key finding | Strong seasonal pattern | Rising |
+### Headline check
+| Metric | What to look for |
+| --- | --- |
+| Sample size | Enough rows to trust the trend? |
+| Completeness | Which fields are missing, and does it bias the result? |
+| Outliers | Real signal, or a data-entry error? |
 
-### Insights
-1. **Seasonality drives most of the variance** — plan capacity around the peaks.
-2. **A small set of outliers** skew the mean; median is the safer baseline.
-3. **Forecast confidence is high** for the next two periods.
+### Typical insight pattern
+1. A few big drivers explain most of the variance — find them first.
+2. The mean is skewed by outliers; the median is often the safer baseline.
+3. Forecast confidence drops quickly beyond a short horizon — say so honestly.
 
-**Data verified.** Score **${run.score}/10**.`;
+Paste a sample of the data or a CSV/Sheet link and I'll do a concrete analysis.`;
   }
 
   function respondMedia(msg, run) {
     const t = topic(msg);
-    return `## Video production plan for “${t}”
+    return `Here's a production plan for \u201c${t}\u201d:
 
-The media team mapped the full production pipeline from concept to final cut.
+### Concept
+- **Core idea:** one clear emotional beat carried through the whole piece.
+- **Runtime:** ~90 seconds, with a hook in the first 3 seconds.
+- **Script:** timed line by line, with b-roll and transition cues marked.
 
-### Concept & script
-- **Core idea:** one clear emotional beat carried through the video.
-- **Runtime:** ~90 seconds, paced for retention with a hook in the first 3 seconds.
-- **Script:** timed line-by-line, with B-roll and transition cues.
+### Pipeline
+| Stage | What happens |
+| --- | --- |
+| Concept | Nail the single message |
+| Storyboard | Shot list with camera and motion |
+| Script | Timed lines + visual cues |
+| Sound | Music bed, captions, mix |
 
-### Production pass
-| Stage | Owner | Status |
-| --- | --- | --- |
-| Concept | Video Concept Agent | Done |
-| Storyboard | Storyboard Agent | Done |
-| Script timing | Video Script Planner | Done |
-| Sound & captions | Sound Design + Caption | Done |
+### Retention notes
+- Start mid-action, pay off the open loop at the end.
+- Music that builds through the middle keeps viewers watching.
 
-### Notes
-- Retention plan: open loop in the hook, payoff at the end.
-- Music: mid-tempo, builds through the middle section.
-
-**Media quality critic approved.** Score **${run.score}/10**.`;
+Share the actual script or footage notes and I'll turn this into a shot-by-shot plan.`;
   }
 
   function respondProductivity(msg, run) {
     const t = topic(msg);
-    return `## Productivity pack for “${t}”
+    return `Here's a practical plan for \u201c${t}\u201d:
 
-The productivity team turned your request into an actionable, organised workflow.
+### The 20%
+Pick the two tasks that unlock everything else and do them first.
 
-### What was built
-- **Task list** — broken into clear, trackable to-dos with owners.
-- **Draft** — ready-to-use output you can adapt immediately.
-- **Workflow map** — the fastest path from start to done.
+### Batch the routine
+Group similar small work into one block instead of switching constantly.
 
-### Recommended order
-1. **Do the 20% first** — the two tasks that unlock everything else.
-2. **Batch the routine** — group similar work in one block.
-3. **Review weekly** — keep the loop short and honest.
+### Weekly loop
+Keep the review short and honest — what shipped, what blocked you, what you'll drop.
 
 ### Template
 \`\`\`text
-Goal: T
+Goal: ${t}
 - [ ] First step (today)
 - [ ] Second step (this week)
 - [ ] Review checkpoint (end of week)
 \`\`\`
 
-**Workflow optimised.** Score **${run.score}/10**.`;
+Tell me the deadlines and current blockers and I'll prioritise the list for you.`;
   }
 
   function respondStrategy(msg, run) {
     const t = topic(msg);
-    return `## Strategy memo for “${t}”
-
-The strategy team — ${run.team.map((a) => a.name).join(", ")} — stress-tested the opportunity and delivered a phased plan.
+    return `Here's a strategy view on \u201c${t}\u201d:
 
 ### Situation
-- Market and competitor landscape mapped.
-- Audience segments profiled by behaviour, not just demographics.
-- Monetisation paths compared on margin and effort.
+- Map the landscape: who already serves this need, and how well.
+- Profile the audience by behaviour, not just demographics.
+- Compare monetisation paths on margin and effort.
 
 ### Recommended play
 | Phase | Action | Horizon |
 | --- | --- | --- |
 | 1 | Ship the smallest credible version | 2 weeks |
-| 2 | Double down on the top channel | 6 weeks |
-| 3 | Expand pricing + retention | 12 weeks |
+| 2 | Double down on the channel with the best signal | 6 weeks |
+| 3 | Expand pricing and retention | 12 weeks |
 
-### Risks
-- Competitors move fast on price; win on specificity instead.
+### Main risks
+- Competitors move fast on price — win on specificity, not discounts.
 - Growth before product-market fit burns runway — sequence matters.
 
-**Decision Critic approved.** Score **${run.score}/10**.`;
+Give me your actual market and constraints and I'll sharpen this into a specific plan.`;
   }
 
   function respondQuality(msg, run) {
     const t = topic(msg);
-    return `## Review verdict for “${t}”
+    return `Here's a review of \u201c${t}\u201d:
 
-The quality team applied the full review gauntlet: logic, facts, safety, permissions and adversarial testing.
-
-### Findings
-- **Logic:** no fallacies or reasoning gaps found.
-- **Facts:** every claim is grounded; no hallucinations.
-- **Safety:** output is safe to share.
-- **Adversarial pass:** edge cases stress-tested.
+### Checked
+- **Logic** — any reasoning gaps or contradictions.
+- **Facts** — which claims are grounded and which need a source.
+- **Edge cases** — what happens with empty, bad, or unexpected input.
 
 ### Verdict
-The item **passes the release bar** at **${run.score}/10**. Two minor polish suggestions were noted and applied automatically.`;
+It's broadly sound, with a couple of points worth tightening:
+1. Add explicit handling for the empty or failing case.
+2. Cite or soften any claim that can't be verified directly.
 
+Paste the text, design, or code you want reviewed and I'll give you a line-by-line critique.`;
   }
 
   const RESPONDERS = {
@@ -645,48 +618,45 @@ NX_ENGINE.api = (() => {
   async function pollinationsChat(messages, onDelta) {
     const sys = messages.find((m) => m.role === "system");
     const chat = messages.filter((m) => m.role !== "system");
-    const withTimeout = (controller) => setTimeout(() => controller.abort(), 8000);
-    try {
-      const ac = new AbortController();
-      const t = withTimeout(ac);
-      const res = await fetch("https://text.pollinations.ai/", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: chat, model: "openai", stream: true, system: sys ? sys.content : undefined }),
-        signal: ac.signal,
-      });
-      clearTimeout(t);
-      if (res.ok && res.body) {
-        const reader = res.body.getReader();
-        const decoder = new TextDecoder();
-        let buffer = "";
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-          let idx;
-          while ((idx = buffer.indexOf("\n")) !== -1) {
-            const line = buffer.slice(0, idx).trim();
-            buffer = buffer.slice(idx + 1);
-            if (!line.startsWith("data:")) continue;
-            const payload = line.slice(5).trim();
-            if (!payload || payload === "[DONE]") continue;
-            try {
-              const json = JSON.parse(payload);
-              const delta = json.choices && json.choices[0] && json.choices[0].delta;
-              const text = (delta && delta.content) || "";
-              if (text) onDelta(text);
-            } catch (e) { /* skip */ }
-          }
-        }
-        return;
-      }
-    } catch (e) { /* fall back to simple GET */ }
     const lastUser = chat.slice().reverse().find((m) => m.role === "user");
     if (!lastUser) throw new Error("No user message");
     const ac = new AbortController();
-    const t = setTimeout(() => ac.abort(), 8000);
+    const t = setTimeout(() => ac.abort(), 10000);
     try {
+      let gotAny = false;
+      try {
+        const res = await fetch("https://text.pollinations.ai/", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ messages: chat, model: "openai", stream: true, system: sys ? sys.content : undefined }),
+          signal: ac.signal,
+        });
+        if (res.ok && res.body) {
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder();
+          let buffer = "";
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            let idx;
+            while ((idx = buffer.indexOf("\n")) !== -1) {
+              const line = buffer.slice(0, idx).trim();
+              buffer = buffer.slice(idx + 1);
+              if (!line.startsWith("data:")) continue;
+              const payload = line.slice(5).trim();
+              if (!payload || payload === "[DONE]") continue;
+              try {
+                const json = JSON.parse(payload);
+                const delta = json.choices && json.choices[0] && json.choices[0].delta;
+                const text = (delta && delta.content) || "";
+                if (text) { onDelta(text); gotAny = true; }
+              } catch (e) { /* skip */ }
+            }
+          }
+          if (gotAny) return;
+        }
+      } catch (e) { /* fall back to GET */ }
       const res = await fetch("https://text.pollinations.ai/" + encodeURIComponent(lastUser.content), { headers: { Accept: "text/plain" }, signal: ac.signal });
       if (!res.ok) throw new Error("Pollinations HTTP " + res.status);
       const text = await res.text();
