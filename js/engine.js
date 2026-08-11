@@ -615,6 +615,10 @@ NX_ENGINE.api = (() => {
     return "https://image.pollinations.ai/prompt/" + encodeURIComponent(prompt) + "?width=" + (w || 768) + "&height=" + (h || 768) + "&nologo=true";
   }
 
+  function looksLikePollinationsError(text) {
+    return /no longer available|not available for new|payment required|queue full|budget too low|deprecat|402|429|upgrade|exceeded|too many requests/i.test(text);
+  }
+
   async function pollinationsChat(messages, onDelta) {
     const sys = messages.find((m) => m.role === "system");
     const chat = messages.filter((m) => m.role !== "system");
@@ -650,17 +654,22 @@ NX_ENGINE.api = (() => {
                 const json = JSON.parse(payload);
                 const delta = json.choices && json.choices[0] && json.choices[0].delta;
                 const text = (delta && delta.content) || "";
-                if (text) { onDelta(text); gotAny = true; }
-              } catch (e) { /* skip */ }
+                if (text) {
+                  if (looksLikePollinationsError(text)) throw new Error("Pollinations unavailable");
+                  onDelta(text);
+                  gotAny = true;
+                }
+              } catch (e) { if (e.message !== "Pollinations unavailable") { /* skip partial frames */ } else { throw e; } }
             }
           }
           if (gotAny) return;
         }
-      } catch (e) { /* fall back to GET */ }
+      } catch (e) { if (e.message === "Pollinations unavailable") throw e; /* else fall back to GET */ }
       const res = await fetch("https://text.pollinations.ai/" + encodeURIComponent(lastUser.content), { headers: { Accept: "text/plain" }, signal: ac.signal });
       if (!res.ok) throw new Error("Pollinations HTTP " + res.status);
       const text = await res.text();
       if (!text) throw new Error("Empty response from Pollinations");
+      if (looksLikePollinationsError(text)) throw new Error("Pollinations unavailable");
       onDelta(text);
     } finally {
       clearTimeout(t);

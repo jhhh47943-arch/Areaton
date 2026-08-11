@@ -177,6 +177,7 @@ const NX_PROVIDERS = {
     id: "nvidia", name: "NVIDIA NIM", tag: "HOSTED · GPU", recommended: false, cloud: false,
     icon: "gpu", accent: "#9ee57a",
     desc: "Hosted NVIDIA NIM endpoints — including real image-generation models from NVIDIA.",
+    webNote: "Not usable from a web browser — NVIDIA blocks browser connections (CORS). Use Gemini, Groq, or OpenRouter instead.",
     steps: [
       { title: "Join the program", body: "Join or sign in to the NVIDIA Developer Program." },
       { title: "Open a NIM model", body: "Open a hosted NIM model and select Get API Key." },

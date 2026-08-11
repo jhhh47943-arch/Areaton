@@ -480,6 +480,8 @@ async function executeRun(conv, userMsg) {
           const msg = describeApiError(state.providerId, err);
           toast(msg);
           finalAnswer = currentRunAnswer + "\n\n_Note: the connected AI service couldn't be reached (" + ((err && err.message) || "request failed") + "), so this is an offline response. Check your API key and try again._";
+        } else {
+          finalAnswer = currentRunAnswer + "\n\n_Note: the free AI service is busy or unavailable right now — this is an offline response. Connect an API key in Settings for real-time answers._";
         }
         assistantMsg.content = "";
         await streamAnswer(assistantMsg, currentRunAnswer);
@@ -897,6 +899,7 @@ function renderSettings(root, param) {
             : hasKey
               ? "<span>" + icon("key-round", 11) + " KEY SAVED</span>"
               : "<span>" + (p.recommended ? "RECOMMENDED" : "AVAILABLE") + "</span>") +
+          (p.webNote ? "<span class='provider-card__webnote'>" + icon("shield", 10) + " BROWSER: NOT SUPPORTED</span>" : "") +
           "<h2>" + esc(p.name) + "</h2><p>" + esc(p.desc) + "</p>" +
         "</div></div>"
     );
@@ -933,6 +936,9 @@ function renderProviderDetail(page, param) {
     html += `<div class="connected-provider"><div><span>${icon("check", 11)} CONNECTED</span><strong>${esc(p.name)}</strong><small>${esc(maskKey(keyStored(pid)))} · credentials stored locally on this device.</small></div></div>`;
     html += `<div class="provider-footer-actions"><button data-retest="1">${icon("refresh-cw", 11)} Test</button><button class="danger-button" data-disconnect="${pid}">${icon("trash", 11)} Disconnect</button></div>`;
   } else {
+    if (p.webNote) {
+      html += `<div class="provider-warning">${icon("circle-alert", 12)} ${esc(p.webNote)}</div>`;
+    }
     html += "<ol class='provider-instructions'>";
     p.steps.forEach((s) => {
       html += "<li><strong>" + esc(s.title) + "</strong> — " + esc(s.body) + "</li>";
