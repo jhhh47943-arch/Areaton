@@ -665,7 +665,9 @@ NX_ENGINE.api = (() => {
           if (gotAny) return;
         }
       } catch (e) { if (e.message === "Pollinations unavailable") throw e; /* else fall back to GET */ }
-      const res = await fetch("https://text.pollinations.ai/" + encodeURIComponent(lastUser.content), { headers: { Accept: "text/plain" }, signal: ac.signal });
+      const prior = chat.slice(0, -1).map((m) => (m.role === "user" ? "User: " : "Assistant: ") + (m.content || "").slice(0, 220)).join("\n");
+      const prompt = prior ? prior + "\n\nUser: " + lastUser.content : lastUser.content;
+      const res = await fetch("https://text.pollinations.ai/" + encodeURIComponent(prompt), { headers: { Accept: "text/plain" }, signal: ac.signal });
       if (!res.ok) throw new Error("Pollinations HTTP " + res.status);
       const text = await res.text();
       if (!text) throw new Error("Empty response from Pollinations");

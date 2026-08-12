@@ -329,8 +329,25 @@ function renderMessage(m) {
       '<div class="assistant-mark" style="width:28px;height:28px;display:grid;place-items:center;flex:none;color:#20201e;background:#e9e8e2;border-radius:8px;font-family:Georgia,serif;font-size:15px;font-weight:700">N</div>' +
       '<div><span>' + (m.at ? fmtWhen(m.at) : "NEXTRON") + " · " + (m.deptLabel || "orchestration") + "</span>" +
       '<div class="message-content" data-runid="' + (m.runId || "") + '">' + nxRenderMd(m.content || "") + "</div>" +
+      '<div class="message-actions">' +
+        '<button class="msg-copy" data-copyrun="' + (m.runId || "") + '" title="Copy answer">' + icon("copy", 11) + "</button>" +
+      "</div>" +
       "</div></div>"
   );
+  const copyBtn = node.querySelector(".msg-copy");
+  if (copyBtn) copyBtn.addEventListener("click", () => {
+    const text = m.content || "";
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => toast("Answer copied to clipboard.")).catch(() => {});
+    } else {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); toast("Answer copied to clipboard."); } catch (e) { /* ignore */ }
+      ta.remove();
+    }
+  });
   return node;
 }
 
@@ -492,7 +509,8 @@ async function executeRun(conv, userMsg) {
           finalAnswer = "Here's what I found online about \u201c" + userMsg + "\u201d:\n\n" + run._webContext.slice(0, 700) +
             "\n\n_Note: the free AI service is busy right now, so this is a summary of the web search results. Connect an API key in Settings for real-time answers._";
         } else {
-          finalAnswer = currentRunAnswer + "\n\n_Note: the free AI service is busy or unavailable right now — this is an offline response. Connect an API key in Settings for real-time answers._";
+          const ctx = offlineAnswer(userMsg, conv);
+          finalAnswer = (ctx || currentRunAnswer) + "\n\n_Note: the free AI service is busy or unavailable right now — this is an offline response. Connect an API key in Settings for real-time answers._";
         }
         assistantMsg.content = "";
         await streamAnswer(assistantMsg, finalAnswer);
@@ -563,12 +581,19 @@ async function streamRealAnswer(msg, run, userText) {
     "This request was routed to the " + run.departmentLabel + " department. Assigned team: " + run.team.map((a) => a.name).join(", ") + ". " +
     "Answer the user's request directly, completely and in the same language they wrote in. " +
     "Do not mention agents, departments, routing or orchestration. " +
+    "Use the conversation history to stay consistent with earlier answers and refer back to them when useful. " +
     (run.department === "visual" ? "End with a concise text-to-image prompt wrapped exactly like [IMG:your prompt]." : "") +
     (run.department === "coding" ? "If the user asks you to build a website or app, provide the complete code inside a single fenced code block." : "");
+  const conv = activeConv();
+  const history = (conv && conv.messages || [])
+    .filter((m) => m.role === "user" || m.role === "assistant")
+    .filter((m) => m.runId !== run.id && (m.content || "").trim())
+    .slice(-8)
+    .map((m) => ({ role: m.role, content: m.content }));
   const messages = [
     { role: "system", content: sys },
-    { role: "user", content: userText },
-  ];
+  ].concat(history, [{ role: "user", content: userText }]);
+  const lastIdx = messages.length - 1;
   const model = key ? (state.model && state.model !== "auto" ? state.model : (p.models && p.models[0])) : null;
   let acc = "";
   contentNode.innerHTML = '<span class="caret"></span>';
@@ -583,7 +608,7 @@ async function streamRealAnswer(msg, run, userText) {
     const context = await NX_ENGINE.api.webSearch(userText);
     if (context) {
       run._webContext = context;
-      messages[1] = {
+      messages[lastIdx] = {
         role: "user",
         content: "Question: " + userText + "\n\nUse the web search results below to answer accurately, and mention specific facts you found.\n\nWEB SEARCH RESULTS:\n" + context,
       };
@@ -596,6 +621,28 @@ async function streamRealAnswer(msg, run, userText) {
     contentNode.innerHTML = nxRenderMd(acc);
   }
   return acc;
+}
+
+function offlineAnswer(userText, conv) {
+  const q = (userText || "").toLowerCase().trim();
+  const users = (conv && conv.messages || [])
+    .filter((m) => m.role === "user" && (m.content || "").trim())
+    .map((m) => m.content.trim());
+  const all = users.join(" ");
+  let name = null;
+  const nm = all.match(/(?:my name is|i am called|call me)\s+([A-Za-z]{2,})/i);
+  if (nm) name = nm[1];
+  const lastUser = users[users.length - 1] || "";
+  if (/what(?:'s| is)? my name|who am i/.test(q)) {
+    return name ? "Your name is " + name + ".\n\nI remember it from earlier in our conversation." : "You haven't told me your name yet — what should I call you?";
+  }
+  if (/what did i (?:say|ask|tell)|what was my (?:last )?(?:question|message)/.test(q)) {
+    return "Earlier you asked: \u201c" + lastUser + "\u201d";
+  }
+  if (name && /my name/.test(q)) {
+    return "I remember \u2014 your name is " + name + ".";
+  }
+  return null;
 }
 
 function attachVisualImage(node, prompt) {

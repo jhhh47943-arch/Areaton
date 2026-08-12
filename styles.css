@@ -72,6 +72,10 @@
 .message>span{color:var(--faint);letter-spacing:.1em;margin-bottom:8px;font-size:9px;font-weight:800;display:block}
 .message p{color:#e8e7e1;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;font-size:14px;line-height:1.72}
 .message-content{color:#e8e7e1;gap:10px;display:grid}
+.message-actions{opacity:0;transition:opacity .15s;display:flex;gap:6px;margin-top:8px}
+.message:hover .message-actions{opacity:1}
+.msg-copy{color:#7b7a73;cursor:pointer;background:none;border:0;padding:4px;border-radius:6px;display:inline-flex;align-items:center}
+.msg-copy:hover{color:#e8e7e1;background:#2a2925}
 .message-content h2,.message-content h3{color:#f4f3ed;letter-spacing:-.015em;margin:8px 0 0}
 .message-content h2{font-size:19px}
 .message-content h3{font-size:16px}
