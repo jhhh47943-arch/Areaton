@@ -685,6 +685,16 @@ NX_ENGINE.api = (() => {
     return s || String(q || "").trim();
   }
 
+  function webSearchRelevant(q) {
+    const s = String(q || "").trim();
+    if (!s) return false;
+    if (s.length < 4) return false;
+    if (/\?|？/.test(s)) return true;
+    if (/\b(what|who|where|when|why|how|which|is|are|was|were|do|does|did|can|could|capital|capital of|define|explain|meaning|history|population|famous|known for|located|born|founded|invented|discovered)\b/i.test(s)) return true;
+    if (/\b[A-Z][a-z]+ [A-Z][a-z]+/.test(s)) return true;
+    return false;
+  }
+
   async function webSearch(query) {
     const ac = new AbortController();
     const t = setTimeout(() => ac.abort(), 6000);
@@ -707,5 +717,45 @@ NX_ENGINE.api = (() => {
     }
   }
 
-  return { test, streamChat, imageUrl, pollinationsChat, webSearch };
+  function onProxy() {
+    var host = "";
+    try { host = window.location.hostname || ""; } catch (e) {}
+    return /vercel\.app$/i.test(host) || !!(window && window.__PROXY__);
+  }
+
+  async function proxyChat(pid, key, messages, push, model) {
+    var ac = new AbortController();
+    var t = setTimeout(function () { ac.abort(); }, 60000);
+    try {
+      var res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ provider: pid, key: key || "", model: model || null, messages: messages || [] }),
+        signal: ac.signal,
+      });
+      if (!res.ok) throw new Error("proxy HTTP " + res.status);
+      var reader = res.body.getReader();
+      var dec = new TextDecoder();
+      var buf = "";
+      for (;;) {
+        var r = await reader.read();
+        if (r.done) break;
+        buf += dec.decode(r.value, { stream: true });
+        var i;
+        while ((i = buf.indexOf("\n")) >= 0) {
+          var line = buf.slice(0, i);
+          buf = buf.slice(i + 1);
+          if (!line.trim()) continue;
+          var obj;
+          try { obj = JSON.parse(line); } catch (e) { continue; }
+          if (obj.e) throw new Error(obj.e);
+          if (obj.d) push(obj.d);
+        }
+      }
+    } finally {
+      clearTimeout(t);
+    }
+  }
+
+  return { test, streamChat, imageUrl, pollinationsChat, webSearch, webSearchRelevant, proxyChat, onProxy };
 })();

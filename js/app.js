@@ -604,7 +604,7 @@ async function streamRealAnswer(msg, run, userText) {
     contentNode.innerHTML = nxRenderMd(acc) + '<span class="caret"></span>';
     scroll.scrollTop = scroll.scrollHeight;
   };
-  if (state.webSearch && run.department !== "visual") {
+  if (state.webSearch && run.department !== "visual" && NX_ENGINE.api.webSearchRelevant(userText)) {
     const context = await NX_ENGINE.api.webSearch(userText);
     if (context) {
       run._webContext = context;
@@ -614,7 +614,8 @@ async function streamRealAnswer(msg, run, userText) {
       };
     }
   }
-  if (key) await NX_ENGINE.api.streamChat(pid, key, messages, push, model);
+  if (NX_ENGINE.api.onProxy()) await NX_ENGINE.api.proxyChat(pid, key, messages, push, model);
+  else if (key) await NX_ENGINE.api.streamChat(pid, key, messages, push, model);
   else await NX_ENGINE.api.pollinationsChat(messages, push);
   if (!stopRequested) {
     msg.content = acc;
@@ -967,7 +968,7 @@ function renderSettings(root, param) {
             : hasKey
               ? "<span>" + icon("key-round", 11) + " KEY SAVED</span>"
               : "<span>" + (p.recommended ? "RECOMMENDED" : "AVAILABLE") + "</span>") +
-          (p.webNote ? "<span class='provider-card__webnote'>" + icon("shield", 10) + " BROWSER: NOT SUPPORTED</span>" : "") +
+          (p.webNote && !NX_ENGINE.api.onProxy() ? "<span class='provider-card__webnote'>" + icon("shield", 10) + " BROWSER: NOT SUPPORTED</span>" : "") +
           "<h2>" + esc(p.name) + "</h2><p>" + esc(p.desc) + "</p>" +
         "</div></div>"
     );
@@ -1004,7 +1005,7 @@ function renderProviderDetail(page, param) {
     html += `<div class="connected-provider"><div><span>${icon("check", 11)} CONNECTED</span><strong>${esc(p.name)}</strong><small>${esc(maskKey(keyStored(pid)))} · credentials stored locally on this device.</small></div></div>`;
     html += `<div class="provider-footer-actions"><button data-retest="1">${icon("refresh-cw", 11)} Test</button><button class="danger-button" data-disconnect="${pid}">${icon("trash", 11)} Disconnect</button></div>`;
   } else {
-    if (p.webNote) {
+    if (p.webNote && !NX_ENGINE.api.onProxy()) {
       html += `<div class="provider-warning">${icon("circle-alert", 12)} ${esc(p.webNote)}</div>`;
     }
     html += "<ol class='provider-instructions'>";
@@ -1053,7 +1054,7 @@ function describeApiError(pid, err) {
   const name = (NX_PROVIDERS[pid] && NX_PROVIDERS[pid].name) || pid || "Provider";
   const msg = (err && err.message) || "request failed";
   if (/failed to fetch|load failed|networkerror/i.test(msg)) {
-    if (pid === "nvidia") return name + " can't be reached from a web browser (NVIDIA blocks CORS). Use Gemini, Groq, or OpenRouter instead.";
+    if (pid === "nvidia" && !NX_ENGINE.api.onProxy()) return name + " can't be reached from a web browser (NVIDIA blocks CORS). Deploy on Vercel to use it via the /api proxy.";
     return name + " couldn't be reached — check your network or that the provider allows browser requests.";
   }
   if (/401|403/.test(msg)) return name + " rejected the key — " + msg;

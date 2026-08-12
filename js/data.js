@@ -183,7 +183,7 @@ const NX_PROVIDERS = {
       { title: "Open a NIM model", body: "Open a hosted NIM model and select Get API Key." },
       { title: "Paste the key", body: "Copy the nvapi key, return here, then paste and test." },
     ],
-    models: ["nvidia/llama-3.3-nemotron-super", "nvidia/nemotron-70b", "nvidia/sdxl-turbo"],
+    models: ["meta/llama-3.3-70b-instruct", "nvidia/llama-3.1-nemotron-70b-instruct"],
     endpoint: "https://integrate.api.nvidia.com/v1",
     style: "openai",
   },
